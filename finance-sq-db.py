@@ -192,20 +192,42 @@ def dashboard():
         (session["user_id"],)
     ).fetchall()
 
-    chart_data = conn.execute(
-        "SELECT substr(date,1,7) as month, SUM(amount) FROM expenses WHERE user_id=? GROUP BY month",
+    income_chart = conn.execute(
+    """
+    SELECT substr(date,1,7) AS month, SUM(amount)
+    FROM income
+    WHERE user_id=?
+    GROUP BY month
+    ORDER BY month
+    """,
+    (session["user_id"],)
+    ).fetchall()
+
+    expense_chart = conn.execute(
+        """
+        SELECT substr(date,1,7) AS month, SUM(amount)
+        FROM expenses
+        WHERE user_id=?
+        GROUP BY month
+        ORDER BY month
+        """,
         (session["user_id"],)
     ).fetchall()
 
+
+   
     conn.close()
     return render_template_string(
-        DASHBOARD_HTML,
-        report=report,
-        message=message,
-        incomes=incomes,
-        expenses=expenses,
-        chart_data=chart_data
-    )
+    DASHBOARD_HTML,
+    report=report,
+    message=message,
+    incomes=incomes,
+    expenses=expenses,
+    income_chart=income_chart,
+    expense_chart=expense_chart
+)
+
+   
 
 # ---------------- HTML ----------------
 REGISTER_HTML = """
@@ -291,19 +313,49 @@ DASHBOARD_HTML = """
 {% endfor %}
 </table>
 
-<h3>Monthly Expense Chart</h3>
-<canvas id="chart"></canvas>
+<h3>Monthly Trends</h3>
+<canvas id="trendChart"></canvas>
+
 <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
 <script>
-const data = {
-  labels: [{% for c in chart_data %}"{{ c[0] }}",{% endfor %}],
-  datasets: [{
-    label: 'Expenses',
-    data: [{% for c in chart_data %}{{ c[1] }},{% endfor %}]
-  }]
-};
-new Chart(document.getElementById('chart'), {type: 'bar', data});
+const labels = [
+  {% for i in income_chart %}
+    "{{ i[0] }}",
+  {% endfor %}
+];
+
+const incomeData = [
+  {% for i in income_chart %}
+    {{ i[1] }},
+  {% endfor %}
+];
+
+const expenseData = [
+  {% for e in expense_chart %}
+    {{ e[1] }},
+  {% endfor %}
+];
+
+new Chart(document.getElementById('trendChart'), {
+  type: 'line',
+  data: {
+    labels: labels,
+    datasets: [
+      {
+        label: 'Income',
+        data: incomeData,
+        tension: 0.3
+      },
+      {
+        label: 'Expenses',
+        data: expenseData,
+        tension: 0.3
+      }
+    ]
+  }
+});
 </script>
+
 
 <h3>Monthly Report</h3>
 <form method="post">
