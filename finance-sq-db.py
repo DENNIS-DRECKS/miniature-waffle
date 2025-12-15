@@ -5,6 +5,9 @@ from werkzeug.security import generate_password_hash, check_password_hash
 
 app = Flask(__name__)
 app.secret_key = "dev-secret-key"  # replace later
+
+# ---------------- App Config ----------------
+MAX_AMOUNT = 1_000_000  # sanity cap
 DB_NAME = "finance.db"
 
 # ---------------- Database Utilities ----------------
@@ -28,20 +31,22 @@ def init_db():
     cur.execute("""
         CREATE TABLE IF NOT EXISTS income (
             id INTEGER PRIMARY KEY AUTOINCREMENT,
-            user_id INTEGER,
-            amount REAL,
-            source TEXT,
-            date TEXT
+            user_id INTEGER NOT NULL,
+            amount REAL NOT NULL CHECK(amount > 0),
+            source TEXT NOT NULL,
+            date TEXT NOT NULL,
+            FOREIGN KEY(user_id) REFERENCES users(id)
         )
     """)
 
     cur.execute("""
         CREATE TABLE IF NOT EXISTS expenses (
             id INTEGER PRIMARY KEY AUTOINCREMENT,
-            user_id INTEGER,
-            amount REAL,
-            category TEXT,
-            date TEXT
+            user_id INTEGER NOT NULL,
+            amount REAL NOT NULL CHECK(amount > 0),
+            category TEXT NOT NULL,
+            date TEXT NOT NULL,
+            FOREIGN KEY(user_id) REFERENCES users(id)
         )
     """)
 
@@ -51,32 +56,38 @@ def init_db():
 # ---------------- Auth Routes ----------------
 @app.route("/register", methods=["GET", "POST"])
 def register():
+    error = None
     if request.method == "POST":
-        username = request.form["username"]
-        password = request.form["password"]
+        username = request.form.get("username", "").strip()
+        password = request.form.get("password", "").strip()
 
-        conn = get_db()
-        cur = conn.cursor()
-        try:
-            cur.execute(
-                "INSERT INTO users (username, password_hash) VALUES (?, ?)",
-                (username, generate_password_hash(password))
-            )
-            conn.commit()
-        except sqlite3.IntegrityError:
-            return "Username already exists"
-        finally:
-            conn.close()
+        if len(username) < 3:
+            error = "Username must be at least 3 characters"
+        elif len(password) < 6:
+            error = "Password must be at least 6 characters"
+        else:
+            conn = get_db()
+            cur = conn.cursor()
+            try:
+                cur.execute(
+                    "INSERT INTO users (username, password_hash) VALUES (?, ?)",
+                    (username, generate_password_hash(password))
+                )
+                conn.commit()
+                return redirect(url_for("login"))
+            except sqlite3.IntegrityError:
+                error = "Username already exists"
+            finally:
+                conn.close()
 
-        return redirect(url_for("login"))
-
-    return render_template_string(REGISTER_HTML)
+    return render_template_string(REGISTER_HTML, error=error)
 
 @app.route("/login", methods=["GET", "POST"])
 def login():
+    error = None
     if request.method == "POST":
-        username = request.form["username"]
-        password = request.form["password"]
+        username = request.form.get("username", "").strip()
+        password = request.form.get("password", "").strip()
 
         conn = get_db()
         user = conn.execute(
@@ -84,13 +95,13 @@ def login():
         ).fetchone()
         conn.close()
 
-        if user and check_password_hash(user["password_hash"], password):
+        if not user or not check_password_hash(user["password_hash"], password):
+            error = "Invalid username or password"
+        else:
             session["user_id"] = user["id"]
             return redirect(url_for("dashboard"))
-        else:
-            return "Invalid credentials"
 
-    return render_template_string(LOGIN_HTML)
+    return render_template_string(LOGIN_HTML, error=error)
 
 @app.route("/logout")
 def logout():
@@ -104,52 +115,102 @@ def dashboard():
         return redirect(url_for("login"))
 
     report = None
+    message = None
     conn = get_db()
 
     if request.method == "POST":
         action = request.form.get("action")
+        try:
+            if action == "income":
+                amount = float(request.form["amount"])
+                if amount <= 0 or amount > MAX_AMOUNT:
+                    raise ValueError
+                conn.execute(
+                    "INSERT INTO income (user_id, amount, source, date) VALUES (?, ?, ?, ?)",
+                    (session["user_id"], amount, request.form["source"].strip(), request.form["date"])
+                )
+                conn.commit()
+                message = "Income added"
 
-        if action == "income":
-            conn.execute(
-                "INSERT INTO income (user_id, amount, source, date) VALUES (?, ?, ?, ?)",
-                (session["user_id"], request.form["amount"], request.form["source"], request.form["date"])
-            )
-            conn.commit()
+            elif action == "expense":
+                amount = float(request.form["amount"])
+                if amount <= 0 or amount > MAX_AMOUNT:
+                    raise ValueError
+                conn.execute(
+                    "INSERT INTO expenses (user_id, amount, category, date) VALUES (?, ?, ?, ?)",
+                    (session["user_id"], amount, request.form["category"].strip(), request.form["date"])
+                )
+                conn.commit()
+                message = "Expense added"
 
-        elif action == "expense":
-            conn.execute(
-                "INSERT INTO expenses (user_id, amount, category, date) VALUES (?, ?, ?, ?)",
-                (session["user_id"], request.form["amount"], request.form["category"], request.form["date"])
-            )
-            conn.commit()
+            elif action == "delete_income":
+                conn.execute(
+                    "DELETE FROM income WHERE id=? AND user_id=?",
+                    (request.form["id"], session["user_id"])
+                )
+                conn.commit()
+                message = "Income deleted"
 
-        elif action == "report":
-            month = request.form["month"].zfill(2)
-            year = request.form["year"]
+            elif action == "delete_expense":
+                conn.execute(
+                    "DELETE FROM expenses WHERE id=? AND user_id=?",
+                    (request.form["id"], session["user_id"])
+                )
+                conn.commit()
+                message = "Expense deleted"
 
-            income = conn.execute(
-                "SELECT SUM(amount) FROM income WHERE user_id=? AND date LIKE ?",
-                (session["user_id"], f"{year}-{month}%")
-            ).fetchone()[0] or 0
+            elif action == "report":
+                month = request.form["month"].zfill(2)
+                year = request.form["year"]
 
-            expenses = conn.execute(
-                "SELECT SUM(amount) FROM expenses WHERE user_id=? AND date LIKE ?",
-                (session["user_id"], f"{year}-{month}%")
-            ).fetchone()[0] or 0
+                income = conn.execute(
+                    "SELECT COALESCE(SUM(amount),0) FROM income WHERE user_id=? AND date LIKE ?",
+                    (session["user_id"], f"{year}-{month}%")
+                ).fetchone()[0]
 
-            report = {
-                "period": f"{year}-{month}",
-                "income": income,
-                "expenses": expenses,
-                "balance": income - expenses
-            }
+                expenses = conn.execute(
+                    "SELECT COALESCE(SUM(amount),0) FROM expenses WHERE user_id=? AND date LIKE ?",
+                    (session["user_id"], f"{year}-{month}%")
+                ).fetchone()[0]
+
+                report = {
+                    "period": f"{year}-{month}",
+                    "income": income,
+                    "expenses": expenses,
+                    "balance": income - expenses
+                }
+        except Exception:
+            message = "Invalid input"
+
+    incomes = conn.execute(
+        "SELECT * FROM income WHERE user_id=? ORDER BY date DESC",
+        (session["user_id"],)
+    ).fetchall()
+
+    expenses = conn.execute(
+        "SELECT * FROM expenses WHERE user_id=? ORDER BY date DESC",
+        (session["user_id"],)
+    ).fetchall()
+
+    chart_data = conn.execute(
+        "SELECT substr(date,1,7) as month, SUM(amount) FROM expenses WHERE user_id=? GROUP BY month",
+        (session["user_id"],)
+    ).fetchall()
 
     conn.close()
-    return render_template_string(DASHBOARD_HTML, report=report)
+    return render_template_string(
+        DASHBOARD_HTML,
+        report=report,
+        message=message,
+        incomes=incomes,
+        expenses=expenses,
+        chart_data=chart_data
+    )
 
 # ---------------- HTML ----------------
 REGISTER_HTML = """
 <h2>Register</h2>
+{% if error %}<p style='color:red'>{{ error }}</p>{% endif %}
 <form method="post">
   <input name="username" placeholder="Username" required><br>
   <input name="password" type="password" placeholder="Password" required><br>
@@ -160,6 +221,7 @@ REGISTER_HTML = """
 
 LOGIN_HTML = """
 <h2>Login</h2>
+{% if error %}<p style='color:red'>{{ error }}</p>{% endif %}
 <form method="post">
   <input name="username" placeholder="Username" required><br>
   <input name="password" type="password" placeholder="Password" required><br>
@@ -171,24 +233,77 @@ LOGIN_HTML = """
 DASHBOARD_HTML = """
 <h2>Dashboard</h2>
 <a href="/logout">Logout</a>
+{% if message %}<p>{{ message }}</p>{% endif %}
 
 <h3>Add Income</h3>
 <form method="post">
   <input type="hidden" name="action" value="income">
-  <input name="amount" placeholder="Amount" required>
+  <input name="amount" type="number" step="0.01" required>
   <input name="source" placeholder="Source" required>
-  <input name="date" placeholder="YYYY-MM-DD" required>
+  <input name="date" type="date" required>
   <button>Add</button>
 </form>
 
 <h3>Add Expense</h3>
 <form method="post">
   <input type="hidden" name="action" value="expense">
-  <input name="amount" placeholder="Amount" required>
+  <input name="amount" type="number" step="0.01" required>
   <input name="category" placeholder="Category" required>
-  <input name="date" placeholder="YYYY-MM-DD" required>
+  <input name="date" type="date" required>
   <button>Add</button>
 </form>
+
+<h3>Income Records</h3>
+<table border="1">
+<tr><th>Date</th><th>Source</th><th>Amount</th><th>Action</th></tr>
+{% for i in incomes %}
+<tr>
+<td>{{ i.date }}</td>
+<td>{{ i.source }}</td>
+<td>{{ i.amount }}</td>
+<td>
+<form method="post" style="display:inline">
+<input type="hidden" name="action" value="delete_income">
+<input type="hidden" name="id" value="{{ i.id }}">
+<button>Delete</button>
+</form>
+</td>
+</tr>
+{% endfor %}
+</table>
+
+<h3>Expense Records</h3>
+<table border="1">
+<tr><th>Date</th><th>Category</th><th>Amount</th><th>Action</th></tr>
+{% for e in expenses %}
+<tr>
+<td>{{ e.date }}</td>
+<td>{{ e.category }}</td>
+<td>{{ e.amount }}</td>
+<td>
+<form method="post" style="display:inline">
+<input type="hidden" name="action" value="delete_expense">
+<input type="hidden" name="id" value="{{ e.id }}">
+<button>Delete</button>
+</form>
+</td>
+</tr>
+{% endfor %}
+</table>
+
+<h3>Monthly Expense Chart</h3>
+<canvas id="chart"></canvas>
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+<script>
+const data = {
+  labels: [{% for c in chart_data %}"{{ c[0] }}",{% endfor %}],
+  datasets: [{
+    label: 'Expenses',
+    data: [{% for c in chart_data %}{{ c[1] }},{% endfor %}]
+  }]
+};
+new Chart(document.getElementById('chart'), {type: 'bar', data});
+</script>
 
 <h3>Monthly Report</h3>
 <form method="post">
@@ -199,10 +314,10 @@ DASHBOARD_HTML = """
 </form>
 
 {% if report %}
-<h3>Report {{ report.period }}</h3>
+<p><strong>{{ report.period }}</strong></p>
 <p>Income: {{ report.income }}</p>
 <p>Expenses: {{ report.expenses }}</p>
-<p><strong>Balance: {{ report.balance }}</strong></p>
+<p>Balance: {{ report.balance }}</p>
 {% endif %}
 """
 
