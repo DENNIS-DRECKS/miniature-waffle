@@ -231,32 +231,72 @@ def dashboard():
 
 # ---------------- HTML ----------------
 REGISTER_HTML = """
+<!DOCTYPE html>
+<html>
+<head>
+  <title>Register</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/auth.css') }}">
+</head>
+<body>
+
 <h2>Register</h2>
-{% if error %}<p style='color:red'>{{ error }}</p>{% endif %}
+{% if error %}<p class="error">{{ error }}</p>{% endif %}
+
 <form method="post">
-  <input name="username" placeholder="Username" required><br>
-  <input name="password" type="password" placeholder="Password" required><br>
+  <input name="username" placeholder="Username" required>
+  <input name="password" type="password" placeholder="Password" required>
   <button>Register</button>
 </form>
+
 <a href="/login">Login</a>
+
+</body>
+</html>
 """
+
 
 LOGIN_HTML = """
+<!DOCTYPE html>
+<html>
+<head>
+  <title>Login</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/auth.css') }}">
+</head>
+<body>
+
 <h2>Login</h2>
-{% if error %}<p style='color:red'>{{ error }}</p>{% endif %}
+{% if error %}<p class="error">{{ error }}</p>{% endif %}
+
 <form method="post">
-  <input name="username" placeholder="Username" required><br>
-  <input name="password" type="password" placeholder="Password" required><br>
+  <input name="username" placeholder="Username" required>
+  <input name="password" type="password" placeholder="Password" required>
   <button>Login</button>
 </form>
+
 <a href="/register">Register</a>
+
+</body>
+</html>
 """
 
-DASHBOARD_HTML = """
-<h2>Dashboard</h2>
-<a href="/logout">Logout</a>
-{% if message %}<p>{{ message }}</p>{% endif %}
 
+DASHBOARD_HTML = """
+<!DOCTYPE html>
+<html>
+<head>
+  <title>Dashboard</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/dashboard.css') }}">
+</head>
+<body>
+
+<header>
+  <h2>Dashboard</h2>
+  <a href="/logout">Logout</a>
+</header>
+
+{% if message %}<p class="message">{{ message }}</p>{% endif %}
+
+<section>
 <h3>Add Income</h3>
 <form method="post">
   <input type="hidden" name="action" value="income">
@@ -265,7 +305,9 @@ DASHBOARD_HTML = """
   <input name="date" type="date" required>
   <button>Add</button>
 </form>
+</section>
 
+<section>
 <h3>Add Expense</h3>
 <form method="post">
   <input type="hidden" name="action" value="expense">
@@ -274,9 +316,11 @@ DASHBOARD_HTML = """
   <input name="date" type="date" required>
   <button>Add</button>
 </form>
+</section>
 
+<section>
 <h3>Income Records</h3>
-<table border="1">
+<table>
 <tr><th>Date</th><th>Source</th><th>Amount</th><th>Action</th></tr>
 {% for i in incomes %}
 <tr>
@@ -284,7 +328,7 @@ DASHBOARD_HTML = """
 <td>{{ i.source }}</td>
 <td>{{ i.amount }}</td>
 <td>
-<form method="post" style="display:inline">
+<form method="post">
 <input type="hidden" name="action" value="delete_income">
 <input type="hidden" name="id" value="{{ i.id }}">
 <button>Delete</button>
@@ -293,9 +337,11 @@ DASHBOARD_HTML = """
 </tr>
 {% endfor %}
 </table>
+</section>
 
+<section>
 <h3>Expense Records</h3>
-<table border="1">
+<table>
 <tr><th>Date</th><th>Category</th><th>Amount</th><th>Action</th></tr>
 {% for e in expenses %}
 <tr>
@@ -303,7 +349,7 @@ DASHBOARD_HTML = """
 <td>{{ e.category }}</td>
 <td>{{ e.amount }}</td>
 <td>
-<form method="post" style="display:inline">
+<form method="post">
 <input type="hidden" name="action" value="delete_expense">
 <input type="hidden" name="id" value="{{ e.id }}">
 <button>Delete</button>
@@ -312,9 +358,12 @@ DASHBOARD_HTML = """
 </tr>
 {% endfor %}
 </table>
+</section>
 
+<section>
 <h3>Monthly Trends</h3>
 <canvas id="trendChart"></canvas>
+</section>
 
 <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
 <script>
@@ -371,7 +420,11 @@ new Chart(document.getElementById('trendChart'), {
 <p>Expenses: {{ report.expenses }}</p>
 <p>Balance: {{ report.balance }}</p>
 {% endif %}
+
+</body>
+</html>
 """
+
 
 if __name__ == "__main__":
     init_db()
