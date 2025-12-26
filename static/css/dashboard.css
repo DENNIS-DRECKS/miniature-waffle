@@ -1,0 +1,89 @@
+body{
+    background: #5a7863;
+    box-sizing: border-box;
+    margin: 0;
+    border: 0;
+
+}
+.container{
+    background-image: linear-gradient(to top,#ebf4dd,#5a7863);
+    margin: 30px 100px 30px 100px;
+}
+header{
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    align-items: center;
+
+}
+header h2{
+    color: #EBF4DD;
+    font-size: 2rem;
+    font-weight: bold;
+}
+    
+.log-out a{
+    
+    font-size: 2rem;
+    text-decoration: none;
+    font-weight: bold;
+    background-color: #EBF4DD;
+    width: 100px;
+    border: 2px solid #fff;
+    border-radius: 5px;
+    
+}
+.log-out a:hover{
+    cursor: pointer;
+    background-color: #5a7863;
+    color: #fff;
+
+}
+ .form-container {
+    display: grid;
+    grid-template-columns: 1fr 1fr; 
+    gap: 50px;
+    max-width: 800px; 
+  }
+  .form-container section{
+    width: 500px;
+  }
+
+  input, button {
+    padding: 8px;
+    width: 100%;
+    box-sizing: border-box; 
+  }
+  .income-records{
+    width: 600px;
+    max-height: 500px;
+  }
+  .expense-records{
+    width: 600px;
+    max-height: 500px;
+  }
+  .chart{
+    width: 700px;
+    height: 500px;
+  }
+  .monthly-records{
+    width: 500px;
+  }
+  h3{
+    text-align: center;
+    color: #fff;
+  }
+  .stack-form input{
+    background-color: #ffffff3d;
+    border: 2px solid #ffffffa8;
+
+  }
+  .stack-form button{
+    font-size: 18px;
+    color: #5a7863; 
+    width: 300px;
+    align-content: center;
+    border: 1px solid #ffffffc0; 
+    border-radius: 10px;
+  }
+    
+

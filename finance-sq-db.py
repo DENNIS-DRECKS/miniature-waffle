@@ -238,18 +238,19 @@ REGISTER_HTML = """
   <link rel="stylesheet" href="{{ url_for('static', filename='css/auth.css') }}">
 </head>
 <body>
-
-<h2>Register</h2>
+<div class ='register'>
+<div><h2 class='register-text'>Register</h2></div>
 {% if error %}<p class="error">{{ error }}</p>{% endif %}
 
-<form method="post">
-  <input name="username" placeholder="Username" required>
-  <input name="password" type="password" placeholder="Password" required>
-  <button>Register</button>
-</form>
+<div><form method="post">
+  <div><input name="username" placeholder="Username" required></div>
+  <div><input name="password" type="password" placeholder="Password" required></div>
+  <div><button>Register</button></div>
+  <div><p>Already have an account?<span><a href="/login">Login</a></span></p></div>
+</form></div>
 
-<a href="/login">Login</a>
 
+</div>
 </body>
 </html>
 """
@@ -262,18 +263,20 @@ LOGIN_HTML = """
   <title>Login</title>
   <link rel="stylesheet" href="{{ url_for('static', filename='css/auth.css') }}">
 </head>
-<body>
-
-<h2>Login</h2>
+<body >
+<div class = 'login'>
+<div><h2 class='login-text'>Welcome back</h2></div>
 {% if error %}<p class="error">{{ error }}</p>{% endif %}
-
+<div >
 <form method="post">
-  <input name="username" placeholder="Username" required>
-  <input name="password" type="password" placeholder="Password" required>
-  <button>Login</button>
+  <div><input name="username" placeholder="Username" required></div>
+  <div><input name="password" type="password" placeholder="Password" required></div>
+  <div><button>Login</button><div>
+  <div><p>Don't have an account? <span><a href="/register">Register</a> </span></p> </div>
+  
 </form>
-
-<a href="/register">Register</a>
+</div>
+</div>
 
 </body>
 </html>
@@ -288,17 +291,18 @@ DASHBOARD_HTML = """
   <link rel="stylesheet" href="{{ url_for('static', filename='css/dashboard.css') }}">
 </head>
 <body>
+<div class='container'>
 
 <header>
-  <h2>Dashboard</h2>
-  <a href="/logout">Logout</a>
+<div>  <h2>Welcome Boss</h2></div>
+<div class='log-out'>  <a href="/logout">Logout</a></div>
 </header>
 
 {% if message %}<p class="message">{{ message }}</p>{% endif %}
-
+<div class='form-container'>
 <section>
 <h3>Add Income</h3>
-<form method="post">
+<form method="post" class ='stack-form'>
   <input type="hidden" name="action" value="income">
   <input name="amount" type="number" step="0.01" required>
   <input name="source" placeholder="Source" required>
@@ -309,7 +313,7 @@ DASHBOARD_HTML = """
 
 <section>
 <h3>Add Expense</h3>
-<form method="post">
+<form method="post" class = 'stack-form'>
   <input type="hidden" name="action" value="expense">
   <input name="amount" type="number" step="0.01" required>
   <input name="category" placeholder="Category" required>
@@ -317,8 +321,10 @@ DASHBOARD_HTML = """
   <button>Add</button>
 </form>
 </section>
+</div>
 
-<section>
+<div class='form-container'>
+<section class='income-records'>
 <h3>Income Records</h3>
 <table>
 <tr><th>Date</th><th>Source</th><th>Amount</th><th>Action</th></tr>
@@ -339,7 +345,8 @@ DASHBOARD_HTML = """
 </table>
 </section>
 
-<section>
+
+<section class='expense-records'>
 <h3>Expense Records</h3>
 <table>
 <tr><th>Date</th><th>Category</th><th>Amount</th><th>Action</th></tr>
@@ -359,8 +366,9 @@ DASHBOARD_HTML = """
 {% endfor %}
 </table>
 </section>
+</div>
 
-<section>
+<section class='chart'>
 <h3>Monthly Trends</h3>
 <canvas id="trendChart"></canvas>
 </section>
@@ -405,14 +413,16 @@ new Chart(document.getElementById('trendChart'), {
 });
 </script>
 
-
+<section class='monthly-records'>
 <h3>Monthly Report</h3>
-<form method="post">
+<form method="post" >
   <input type="hidden" name="action" value="report">
   <input name="month" placeholder="MM" required>
   <input name="year" placeholder="YYYY" required>
   <button>Generate</button>
 </form>
+</section>
+</div>
 
 {% if report %}
 <p><strong>{{ report.period }}</strong></p>
